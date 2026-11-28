@@ -4,6 +4,14 @@
 
 Versions follow the [releases](../../releases), which have the full notes.
 
+## v2.32.0 (2026-11-28): graphics cards in the about card
+
+### Added
+- **The card about this machine names its graphics cards**: a click on your name now shows a
+  "Graphics" line under the processor, one per card (integrated and dedicated on a laptop), read
+  from `lspci`. When one chip covers several cards ("Radeon RX 6700/6700 XT/6750 XT"), the card's
+  own name picks the right one.
+
 ## v2.31.1 (2026-11-10): a steady privacy indicator
 
 ### Fixed

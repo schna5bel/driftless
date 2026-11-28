@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The bar: this machine as one JSON object, for "About this machine" (bar/AboutPopup.qml, a click on
-your name). The model, the system and its versions, the driftless release running here, the last full
-upgrade, memory and the root file system. Anything that cannot be read is left out."""
+your name). The model, the graphics cards, the system and its versions, the driftless release running
+here, the last full upgrade, memory and the root file system. Anything that cannot be read is left out."""
 
 import datetime as dt
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 
@@ -57,6 +58,41 @@ def cpu():
             name = re.sub(r"\d+-Core Processor|Processor", "", name)
             return re.sub(r"\s+", " ", re.sub(r"\((R|TM)\)|CPU|@.*", "", name)).strip()
     return ""
+
+
+def gpu_name(vendor, device, subsystem):
+    """One line of lspci -mm as a short name: "NVIDIA GeForce RTX 3070", "Intel Iris Xe Graphics"."""
+    # "Advanced Micro Devices, Inc. [AMD/ATI]" -> "AMD", "NVIDIA Corporation" -> "NVIDIA"
+    vendor = re.sub(r"[ ,]+(Corporation|Corp|Inc|Ltd|Co)\b.*$", "", vendor)
+    vendor = "AMD" if vendor.startswith("Advanced Micro Devices") else vendor
+    # the marketing name sits in brackets: "GA104 [GeForce RTX 3070]" -> "GeForce RTX 3070"
+    m = re.search(r"\[(.+)\]", device)
+    name = m.group(1) if m else device
+    # one chip, several cards: "Radeon RX 6700/6700 XT/6750 XT" -> the one the card's own name
+    # (subsystem, "Speedster QICK 319 RX 6700 XT") contains, the longest if several fit
+    if "/" in name:
+        parts = [p.strip() for p in name.split("/")]
+        prefix = re.match(r"\D*", parts[0]).group(0)  # "Radeon RX "
+        models = [p.removeprefix(prefix) for p in parts]
+        found = [x for x in models if re.search(rf"\b{re.escape(x)}\b", subsystem)]
+        if found:
+            name = prefix + max(found, key=len)
+    return name if name.startswith(vendor) else f"{vendor} {name}"
+
+
+def gpus():
+    """Every display controller (PCI class 03xx), one name each; empty without lspci."""
+    names = []
+    for line in run("lspci", "-mm").splitlines():
+        try:
+            fields = shlex.split(line)
+        except ValueError:
+            continue
+        # slot, class, vendor, device, then -r/-p options, subsystem vendor and subsystem name
+        rest = [f for f in fields[4:] if not f.startswith("-")]
+        if len(fields) >= 4 and re.search(r"VGA|3D|Display", fields[1]):
+            names.append(gpu_name(fields[2], fields[3], rest[1] if len(rest) > 1 else ""))
+    return names
 
 
 def hyprland():
@@ -127,6 +163,7 @@ def main():
                 "host": read("/etc/hostname") or os.uname().nodename,
                 "model": model(),
                 "cpu": cpu(),
+                "gpus": gpus(),
                 "os": os_name(),
                 "kernel": os.uname().release,
                 "hyprland": hyprland(),

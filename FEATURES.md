@@ -109,7 +109,7 @@ without a restart. Groups from left to right:
 <sub>The spacious bar on a 3440x1440 ultrawide.</sub>
 
 
-- **You**: your name; click: about this machine (model, processor, system, kernel, Hyprland,
+- **You**: your name; click: about this machine (model, processor, graphics cards, system, kernel, Hyprland,
   Quickshell and driftless versions, uptime, the last full upgrade, memory and disk; your picture,
   lock, log out)
 - **Workspaces** (the active one bright, with a line in the accent below it) and the **active window**

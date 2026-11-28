@@ -104,6 +104,8 @@ Item {
             Repeater {
                 model: [
                     ["Processor", root.info.cpu],
+                    // one line per graphics card, the name only on the first
+                    ...(root.info.gpus || []).map((g, i) => [i ? "" : "Graphics", Apps.esc(g)]),
                     ["System", root.info.os],
                     ["Kernel", root.info.kernel],
                     ["Hyprland", root.info.hyprland],
