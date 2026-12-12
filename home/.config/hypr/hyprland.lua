@@ -13,17 +13,9 @@ hl.monitor({
 -- Monitor rules of this machine: hosts/<host>/hyprland.lua, then the layout from the Monitors menu,
 -- both loaded at the very end of this file (LOCAL LAYERS), so they win over the default above.
 
--- Laptop only / external only / extend / mirror: SUPER + SHIFT + P (display-mode.sh). If the last active
--- monitor goes away (external unplugged in "External only" mode), turn the laptop panel back on.
-hl.on("monitor.removed", function(removed)
-    local left = 0
-    for _, m in ipairs(hl.get_monitors()) do
-        if not removed or m.name ~= removed.name then left = left + 1 end
-    end
-    if left == 0 then
-        hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1, disabled = false })
-    end
-end)
+-- Laptop only / external only / extend / mirror: SUPER + SHIFT + P (display-mode.sh). A saved layout that
+-- turns a monitor off (the notebook panel at a docking station) only counts while another one is there to
+-- show the picture: LOCAL LAYERS.
 
 
 ---------------------
@@ -409,9 +401,75 @@ local function layer(path)
         hl.notification.create({ text = "hyprland.lua: " .. tostring(err), duration = 15000, color = "rgb(e06c75)" })
     end
 end
+
+-- What is plugged in, from the kernel: Hyprland does not know its monitors yet when this file runs at the start.
+local function plugged()
+    local names = {}
+    local p = io.popen("grep -lx connected /sys/class/drm/card*-*/status 2>/dev/null")
+    if not p then return names end
+    for path in p:lines() do
+        names[#names + 1] = path:match("/card%d+%-(.+)/status$")
+    end
+    p:close()
+    return names
+end
+
+-- The layers' "monitor off" rules wait here until all layers are read (output name -> rule).
+local off = {}
+local set_monitor = hl.monitor
+hl.monitor = function(rule)
+    off[rule.output] = rule.disabled and rule or nil
+    if not rule.disabled then return set_monitor(rule) end
+end
+
+-- The monitors that stay on although a layer turns them off, because every plugged-in one is off there:
+-- the notebook panel if there is one, otherwise all of them.
+local function rescued()
+    local names, rescue = plugged(), {}
+    for _, name in ipairs(names) do
+        if not off[name] then return {} end
+    end
+    for _, name in ipairs(names) do
+        if name:match("^eDP") then return { [name] = true } end
+        rescue[name] = true
+    end
+    return rescue
+end
+
 layer(os.getenv("HOME") .. "/.config/driftless/host/hyprland.lua")
 layer(os.getenv("HOME") .. "/.config/driftless/personal/hyprland.lua")
 local layout_dir = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/hypr/"
 for _, file in ipairs({ "monitors.lua", "workspaces.lua", "input.lua" }) do
     layer(layout_dir .. file)
 end
+hl.monitor = set_monitor
+
+local rescue = rescued()
+for name, rule in pairs(off) do
+    if not rescue[name] then
+        hl.monitor(rule)
+    elseif name:match("^eDP") then
+        hl.monitor({ output = name, mode = "preferred", position = "0x0", scale = 1, disabled = false })
+    end -- any other one: the rules before it apply
+end
+
+-- A monitor came or went: load this file again if that changes who stays on, or if no monitor is left
+-- ("External only", then unplugged). A reload, not hl.monitor(): with no active monitor left, a new rule
+-- alone does not turn one on (0.57).
+local function replug(removed)
+    local names, now, left = plugged(), rescued(), 0
+    if #names == 0 then return end -- nothing to show a picture on
+    for _, m in ipairs(hl.get_monitors()) do
+        if not removed or m.name ~= removed.name then left = left + 1 end
+    end
+    local changed = left == 0
+    for _, name in ipairs(names) do
+        if now[name] ~= rescue[name] then changed = true end
+    end
+    if changed then
+        rescue = now
+        hl.exec_cmd("hyprctl reload")
+    end
+end
+hl.on("monitor.added", function() replug() end)
+hl.on("monitor.removed", replug)

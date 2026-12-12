@@ -4,6 +4,14 @@
 
 Versions follow the [releases](../../releases), which have the full notes.
 
+## v2.32.1 (2026-12-12): always a picture
+
+### Fixed
+- **No black screen without the docking station**: a layout saved with the notebook panel off (under
+  "Displays" in the settings) left no picture when the notebook started without the external monitor.
+  A monitor turned off in the layout now stays off only while another one that is on is plugged in,
+  on desktops too; docking and undocking switch over by themselves, and the saved layout stays as it is.
+
 ## v2.32.0 (2026-11-28): graphics cards in the about card
 
 ### Added

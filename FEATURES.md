@@ -249,7 +249,8 @@ Every choice is per machine (but your picture):
 - **Widgets**: a switch per widget, the bar follows at once (a group that is off takes its members
   with it); "Arrange …" orders them,
   separately for the spacious and the compact bar
-- **Monitors**: arrange them (nwg-displays), the display mode on a notebook, back to the automatic layout
+- **Monitors**: arrange them (nwg-displays), the display mode on a notebook, back to the automatic layout.
+  A monitor turned off there stays off only while another one is plugged in
 - **Night light**: warmer colours from sunset to sunrise (today's times from the weather) or always,
   four warmths; hyprsunset runs only while it is on (`services/NightLight.qml`)
 - **Notifications**: do not disturb, whether a fullscreen window (a game, a video) holds them back,
